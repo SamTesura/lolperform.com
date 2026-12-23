@@ -15,9 +15,9 @@
     "@astrojs/sitemap": "3.7.8",
     "@lolperform/shared": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/react-query": "5.108.7",
-    "astro": "7.5.1",
-    "lucide-react": "1.91.0",
+    "@tanstack/react-query": "5.108.9",
+    "astro": "7.5.2",
+    "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.5"
