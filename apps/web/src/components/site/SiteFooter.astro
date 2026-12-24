@@ -63,7 +63,16 @@ const year = new Date().getFullYear();
       lolperform.com isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot
       Games or anyone officially involved in producing or managing Riot Games properties. Riot Games
       and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-      &copy; {year} lolperform.com
+      &copy; <span data-footer-year>{year}</span> lolperform.com
     </p>
   </div>
 </footer>
+
+<script>
+  // The page is built once and served until the next deploy, so the year above is the build's. Move it
+  // forward from the visitor's clock, never back: without scripts, the year of the last build stays.
+  const year = new Date().getFullYear();
+  for (const el of document.querySelectorAll('[data-footer-year]')) {
+    if (year > Number(el.textContent)) el.textContent = String(year);
+  }
+</script>
