@@ -4,7 +4,7 @@
  *
  * Runs the checks a script can prove — tests pass, lint is clean, types check,
  * coverage did not fall, complexity and CRAP did not get worse, no secrets, no
- * known-vulnerable dependencies, no SAST findings — and either reports them
+ * known-vulnerable dependencies, no SAST findings, no half-translated site — and either reports them
  * (warn mode) or rejects the push (block mode).
  *
  * The point is that nothing here asks an LLM whether the code is good. Every
@@ -81,6 +81,7 @@ for (const event of ['uncaughtException', 'unhandledRejection']) {
 
 const { analyzeCoverage, formatReport } = await import('./crap.mjs');
 const security = await import('./security.mjs');
+const { auditProject, looksMultilingual } = await import('./language-audit/audit.mjs');
 
 const C = process.stdout.isTTY
   ? {
@@ -348,6 +349,74 @@ if (SECURITY_ONLY) {
   }
 } else {
   notes.push('tests: no `test` script — skipped');
+}
+
+// ----------------------------------------------------------- languages
+/**
+ * A site that offers a language must be complete in it: every page, link and text. Sites with one language are
+ * not affected. The check reads finished pages, so a site that has a build step is built first: checking an old
+ * build would pass while measuring nothing.
+ */
+function checkLanguages() {
+  const settings = config.languages ?? {};
+  // `site` is looked for after the build, which may be what makes it.
+  const audit = (site) => auditProject(ROOT, { site, max: 12 });
+  const first = audit();
+  if (first.state === 'none' && !looksMultilingual(ROOT) && !settings.site) return;
+  let result = settings.site ? null : first;
+  let ran = false;
+  if (scripts.build && settings.build !== false) {
+    if (!canRun) {
+      notes.push(
+        'languages: skipped — dependencies or package manager unavailable here, so the site could not be built',
+      );
+      return;
+    }
+    const r = run('build (this site offers several languages)', `${pm} run build`);
+    if (!r.ok && /^(none|unbuilt|unchecked)$/.test(first.state)) {
+      // Only the source hints at several languages: too little to turn a build that needs a secret into a failure.
+      notes.push(
+        '⚠ languages: NOT CHECKED. The site could not be built here, and there are no finished pages.',
+      );
+      return;
+    }
+    if (!r.ok) {
+      fail(
+        'languages',
+        `the site could not be built, so its languages were not checked:\n${r.output.trim().split('\n').slice(-15).join('\n')}`,
+      );
+      return;
+    }
+    result = null;
+    ran = true;
+  }
+  result ??= audit(settings.site);
+  if (result.state === 'failed') fail('languages', result.text);
+  else if (result.state === 'passed') {
+    const { languages, served } = result.result;
+    // Pages that a build writes are only as new as the last build.
+    const old =
+      !ran && /(^|[/\\])(dist|out|build|_site|client)$/.test(result.site.dir)
+        ? ' (the pages as last built: this gate has no `build` script to run here)'
+        : '';
+    notes.push(`languages: complete in ${languages.join(', ')}${old}`);
+    if (served.length)
+      notes.push(
+        `⚠ languages: NOT CHECKED, pages a server makes: ${served.slice(0, 8).join(', ')}${served.length > 8 ? ` and ${served.length - 8} more` : ''}`,
+      );
+  } else if (result.state !== 'none')
+    notes.push(
+      `⚠ languages: NOT CHECKED. ${result.text.split('\n')[0].replace(/^.*?NOT CHECKED\. /, '')}`,
+    );
+}
+if (!SECURITY_ONLY && config.gates?.languages !== false) {
+  try {
+    checkLanguages();
+  } catch (err) {
+    // A list of exceptions that can't be read is for the owner to mend. A fault of the check itself is not their code's.
+    if (/language-allowlist\.json/.test(err?.message)) fail('languages', err.message);
+    else notes.push(`⚠ languages: NOT CHECKED, the check itself failed: ${err?.message ?? err}`);
+  }
 }
 
 // ------------------------------------------------ ratchet comparisons
