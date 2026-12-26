@@ -8,7 +8,7 @@
  * was, and one failing test read as two separate problems.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ beforeAll(() => {
   mkdirSync(gates);
   for (const f of ['run-gates.mjs', 'crap.mjs', 'security.mjs'])
     copyFileSync(join(GATES, f), join(gates, f));
+  cpSync(join(GATES, 'language-audit'), join(gates, 'language-audit'), { recursive: true });
   writeFileSync(
     join(gates, 'gates.config.json'),
     JSON.stringify({

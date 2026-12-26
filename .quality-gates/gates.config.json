@@ -11,7 +11,8 @@
     "typecheck": true,
     "test": true,
     "coverage": true,
-    "security": true
+    "security": true,
+    "languages": true
   },
   "baseline": {
     "coverage": 0.6258,
